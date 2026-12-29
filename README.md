@@ -11,6 +11,7 @@
 | 自分のドメインで Pocket ID と SearXNG を動かす | [ブランチの取得・ホスト名の一括設定・IP 制限と OAuth の構築](https://github.com/TakashiSasaki/searxng/blob/codex/local-enhancements/integrations/mcp/oauth/SETUP.md) |
 | Pocket ID のみ新規に導入する | [空の DB から最初のパスキーまで](INSTALL.md) |
 | まず公開せずに検証する | [使い捨ての DB、仮想パスキー、CIMD、2経路の結合試験](https://github.com/TakashiSasaki/searxng/blob/codex/local-enhancements/integrations/mcp/oauth/tests/README.md) |
+| ChatGPT で設定が検出されない | [トークンなしで MCP と Pocket ID を照合する手順](https://github.com/TakashiSasaki/searxng/blob/codex/local-enhancements/integrations/mcp/oauth/DISCOVERY.md) |
 
 ## 公開している情報
 
@@ -32,7 +33,7 @@
 - [pocket-id-cimd.socket](pocket-id-cimd.socket) のネットワーク名前空間に Pocket ID が参加します。[cimd.hosts](cimd.hosts) はこのサービス内だけに適用します。[pocket-id-cimd.service](pocket-id-cimd.service) が `127.0.0.2:443` への接続を `chatgpt.com:443` に中継します。TLS は Pocket ID が検証します。ホスト全体の `/etc/hosts` は変更しません。
 - `CIMD_URL_ALLOWLIST` で ChatGPT の共有文書とコールバック別の文書を許可しています。新しいクライアントを許可する場合は、リダイレクト先、ドメイン、専用の名前解決、中継先、CIMD に許可した各 API の権限を確認します。
 
-稼働例の基準は `be674441af25d083933a5bc059b406bb526c4a14` です。公開版では [pocket-id-login](pocket-id-login) が管理者名を別ファイルから読みます。新規導入向けに [公式版の取得](fetch-binary.sh)、[鍵の準備](prepare-credentials.sh)、[初回専用ユニット](pocket-id-bootstrap.service)、[一時プロセスの管理](initialize.py) とテストを追加しています。稼働ホストへの更新は含みません。
+稼働中のコード発行用プログラムは [公開コミット `2899bdf5b84c` の `pocket-id-login`](https://github.com/TakashiSasaki/pocket-id-deploy/blob/2899bdf5b84c2919dbaed76fbfc6227ac4922ec7/pocket-id-login) と同じ内容です。管理者名は配備先の専用ファイルから読みます。新規導入には [公式版の取得](fetch-binary.sh)、[鍵の準備](prepare-credentials.sh)、[初回専用ユニット](pocket-id-bootstrap.service)、[一時プロセスの管理](initialize.py) を使います。既存環境で初回セットアップをやり直す必要はありません。
 
 ## 表示名とアイコン
 
@@ -57,10 +58,13 @@ python3 -IB -m unittest discover -s tests -v
 
 # 配備後のサーバーで実行。ローカルのみで受け付けるヘルスチェックは 204。
 issuer=$(sed -n 's/^APP_URL=//p' pocket-id.env)
-sudo curl --unix-socket /run/pocket-id.sock -sS -o /dev/null -w '%{http_code}\n' "http://${issuer#https://}/healthz"
-curl -fsS "$issuer/.well-known/oauth-authorization-server"
+sudo curl -q --noproxy '*' --unix-socket /run/pocket-id.sock -sS -o /dev/null -w '%{http_code}\n' "http://${issuer#https://}/healthz"
+curl -q -fsS "$issuer/.well-known/oauth-authorization-server"
+curl -q -fsS "$issuer/.well-known/openid-configuration"
 ```
 
+- **自動検出**では、両文書の `issuer` と `APP_URL` が一致し、`client_id_metadata_document_supported` が `true`、`code_challenge_methods_supported` に `S256` があることを確認します。API 権限は MCP 側の保護リソース文書で確認します。CIMD を使う場合、DCR 用の登録 URL は空欄のままで構いません。
+- **MCP 側**では、トークンなしの `POST /oauth/mcp` に対し、`401` と次の文書を示す `WWW-Authenticate` が返ります。認証ホストだけが正常でもこの入口が未設定なら、クライアントの探索で複数の拒否が生じることがあります。[自動検出の確認ツール](https://github.com/TakashiSasaki/searxng/blob/codex/local-enhancements/integrations/mcp/oauth/DISCOVERY.md) は両ホストに順番に接続し、最初の不一致で停止します。
 - 外部から `/api/signup/setup`、`/api/admin/mcp`、`/healthz` が 404 になることと、別のブラウザーセッションからパスキーでログインできることを確認します。
 - [Pocket ID の CLI](https://pocket-id.org/docs/reference/cli) が出力するワンタイムリンクやコード、認可コード、トークン、Cookie、鍵、利用者情報、DB、ログはリポジトリに入れません。実際の秘密値は追跡中の `pocket-id.env` に追記しないでください。
 - `VERSION_CHECK_DISABLED=true` のため更新は別途確認します。撤去時は Caddy の import を外して検証・再読み込みし、本体のソケットとサービスを停止します。鍵と DB を保持します。DB 移行後に古いバイナリへ戻す場合は、対応するバックアップから復元します。

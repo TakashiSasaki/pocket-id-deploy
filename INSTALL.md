@@ -94,6 +94,12 @@ sudo /usr/local/lib/pocket-id/current/prepare-credentials.sh
 | `/etc/pocket-id/owner` | 最初の管理者のユーザー名。後のコード発行でも使う |
 | `/etc/pocket-id/bootstrap-email` | 初回専用。成功を確認後に削除できる |
 
+コードを発行せずに `owner` の読み込みだけを試すには、内容を確認して配備した [pocket-id-login](pocket-id-login) の検査関数を使います。次のコマンドは管理者名を表示せず、成功時は出力なしで終了します。ファイルの所有者・権限と入力形式を検査します。DB にその利用者がいるかは検査しません。
+
+```bash
+sudo /usr/bin/python3 -IB -c 'import runpy; runpy.run_path("/usr/local/lib/pocket-id/current/pocket-id-login")["read_owner"]("/etc/pocket-id/owner")'
+```
+
 [ENCRYPTION_KEY_FILE](https://pocket-id.org/docs/configuration/environment-variables) は末尾の改行も含めて読みます。[systemd の暗号化資格情報](https://www.freedesktop.org/software/systemd/man/latest/systemd-creds.html) はこの例では `--with-key=host` を使用します。暗号化ファイルを別ホストへコピーするだけでは復旧できません。**平文の鍵を端末や一時ファイルに残さず**、信頼する復旧先の公開鍵などで別途暗号化して保管します。DB、アップロード、対応する鍵と版をそろえ、隔離環境での復元も試してください。既存の鍵は再生成しません。
 
 ## 4. 公開前に管理者を作る
