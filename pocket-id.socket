@@ -1,0 +1,12 @@
+[Unit]
+Description=Pocket ID local HTTP socket for Caddy
+
+[Socket]
+ListenStream=/run/pocket-id.sock
+SocketUser=pocket-id
+SocketGroup=ubuntu
+SocketMode=0660
+RemoveOnStop=true
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,8 @@
+{
+  "version": "3.5.0",
+  "tag": "v3.5.0",
+  "commit": "0721bf9a2b3787dad819a307f466d6dd4bc1b00f",
+  "asset": "https://github.com/pocket-id/pocket-id/releases/download/v3.5.0/pocket-id_linux_arm64",
+  "sha256": "7464690c68d406ecc716f5d9706685a0977e5a3e3e06fbf54d454d8af2cbfddc",
+  "checksums_sha256": "e0448ff51817170286ee2831c1321aa18ff898cc79193810f0b901f9333ca454"
+}

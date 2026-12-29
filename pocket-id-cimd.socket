@@ -1,0 +1,8 @@
+[Unit]
+Description=Private TLS egress socket for the ChatGPT OAuth client metadata
+StopWhenUnneeded=yes
+
+[Socket]
+PrivateNetwork=yes
+ListenStream=127.0.0.2:443
+NoDelay=true

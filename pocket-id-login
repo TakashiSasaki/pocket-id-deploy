@@ -1,0 +1,60 @@
+#!/usr/bin/python3 -I
+"""Mint a one-time code for the original administrator, only on an operator terminal."""
+import os
+import re
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+
+def read_owner(path):
+    # The installation supplies this file separately from the public source.
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(descriptor, encoding="utf-8") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
+                raise SystemExit("Expected a private root-owned owner file.")
+            owner = stream.read().rstrip("\n")
+    except (OSError, UnicodeError) as exc:
+        raise SystemExit("Cannot read the Pocket ID owner file.") from exc
+    if not owner or owner.startswith("-") or any(ch.isspace() for ch in owner) or "\x00" in owner:
+        raise SystemExit("Expected a single Pocket ID owner username.")
+    return owner
+
+
+def main():
+    if len(sys.argv) != 1 or os.geteuid() != 0 or not os.isatty(1):
+        raise SystemExit("Run sudo pocket-id-login interactively on the server.")
+    os.chdir("/")
+    os.umask(0o077)
+    os.environ.clear()
+    os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin", LANG="C.UTF-8")
+    owner = read_owner(Path("/etc/pocket-id/owner"))
+    subprocess.run(["/usr/bin/systemctl", "is-active", "--quiet", "pocket-id.service"], check=True)
+    base = "/usr/local/lib/pocket-id/current/"
+    command = [
+        "/usr/bin/systemd-run", "--unit=pocket-id-owner-login", "--pipe", "--wait", "--quiet",
+        "--collect", "--service-type=exec", "--uid=pocket-id", "--gid=pocket-id",
+        "--working-directory=/var/lib/pocket-id",
+        "--property=LoadCredentialEncrypted=pocket-id-key:/etc/credstore.encrypted/pocket-id-key",
+        "--property=EnvironmentFile=" + base + "pocket-id.env",
+        "--setenv=ENCRYPTION_KEY_FILE=/run/credentials/pocket-id-owner-login.service/pocket-id-key",
+        "--property=PrivateNetwork=yes", "--property=ProtectSystem=strict",
+        "--property=ReadWritePaths=/var/lib/pocket-id /var/cache/pocket-id",
+        "--property=ProtectHome=yes", "--property=PrivateTmp=yes", "--property=NoNewPrivileges=yes",
+        "--property=UMask=0077", "--property=LimitCORE=0", "--property=RuntimeMaxSec=45",
+        base + "pocket-id", "one-time-access-token", owner,
+    ]
+    res = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=55)
+    tokens = re.findall(rb"https://auth\.moukaeritai\.work/lc/([A-Za-z0-9]{12})\s*$", res.stdout)
+    if res.returncode or len(tokens) != 1:
+        raise SystemExit("Pocket ID could not issue the expected code. Check service health.")
+    print("https://auth.moukaeritai.work/login/alternative/code")
+    print("One-time code (private, valid for 1 hour):", tokens[0].decode("ascii"))
+    print("After sign-in, add your passkey immediately (within 10 minutes).")
+
+
+if __name__ == "__main__":
+    main()

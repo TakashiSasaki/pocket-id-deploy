@@ -1,0 +1,21 @@
+auth.moukaeritai.work {
+	log_skip
+	header {
+		-Server
+		>Referrer-Policy no-referrer
+		>X-Content-Type-Options nosniff
+		>X-Robots-Tag "noindex, nofollow, noarchive"
+	}
+	# Registration of credentials for an existing account still uses /signup/add-passkey.
+	@unavailable path /api/signup* /signup/setup* /setup* /api/admin/mcp* /healthz /livez
+	respond @unavailable 404
+	reverse_proxy unix//run/pocket-id.sock {
+		header_up -Forwarded
+		header_up -Proxy-Authorization
+		header_up X-Real-IP {remote_host}
+		transport http {
+			dial_timeout 3s
+			response_header_timeout 30s
+		}
+	}
+}

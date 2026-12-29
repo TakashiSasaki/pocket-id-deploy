@@ -1,0 +1,30 @@
+[Unit]
+Description=Relay encrypted OAuth metadata requests to chatgpt.com
+Requires=pocket-id-cimd.socket
+After=pocket-id-cimd.socket
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --connections-max=8 --exit-idle-time=90s chatgpt.com:443
+DynamicUser=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectHome=true
+ProtectSystem=strict
+PrivateDevices=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+LimitCORE=0
+MemoryMax=64M
+TasksMax=24
