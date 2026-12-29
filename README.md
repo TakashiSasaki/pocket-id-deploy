@@ -24,7 +24,18 @@
 - [pocket-id-cimd.socket](pocket-id-cimd.socket) のネットワーク名前空間に Pocket ID が参加します。[cimd.hosts](cimd.hosts) はこのサービス内だけに適用します。[pocket-id-cimd.service](pocket-id-cimd.service) が `127.0.0.2:443` への接続を `chatgpt.com:443` に中継します。TLS は Pocket ID が検証します。ホスト全体の `/etc/hosts` は変更しません。
 - `CIMD_URL_ALLOWLIST` で ChatGPT の共有文書とコールバック別の文書を許可しています。新しいクライアントを許可する場合は、リダイレクト先、ドメイン、専用の名前解決、中継先、CIMD に許可した各 API の権限を確認します。
 
-配備設定と初期化処理は稼働版の元コミット `013b05813f065e1d58f04ae3ba35fb37a94f6420` と照合しました。公開用の [pocket-id-login](pocket-id-login) では、管理者名を固定する箇所だけを Git 管理外のファイルからの読み込みと検査に変更しています。ホストの稼働版にはこの変更を適用していません。
+配備設定と初期化処理、ブランド画像は稼働版の元コミット `be674441af25d083933a5bc059b406bb526c4a14` と照合しました。公開用の [pocket-id-login](pocket-id-login) では、管理者名を固定する箇所だけを Git 管理外のファイルからの読み込みと検査に変更しています。ホストの稼働版にはこの変更を適用していません。
+
+## 表示名とアイコン
+
+<img src="branding/auth.svg" alt="ノート PC の錠前とフード姿の人物" width="96" height="96">
+
+表示名は `moukaeritai.work Auth` です。[親サイトのアイコン](https://github.com/TakashiSasaki/moukaeritai.work/blob/3171a8589fb3181886db325d0735f07db9f4d871/pictgram/64x64.png/slate_teal.png) のフード姿と三日月をもとに、PC に錠前を描いた [認証用 SVG](branding/auth.svg) を作りました。ライト表示、ダーク表示、ファビコンで同じ SVG を使います。
+
+- [pocket-id.env](pocket-id.env) の `APP_NAME` は画面と新規パスキー登録時の表示名です。パスキーを照合する RP ID は `auth.moukaeritai.work`、WebAuthn の origin と OAuth の issuer は `https://auth.moukaeritai.work` です。見た目だけを変更するときは `APP_URL` を維持します。
+- `APPEARANCE` ではボタンなどの基本色を指定しています。環境変数が優先されるため、配色やレイアウトを管理画面から編集するには、設定ファイルから `APPEARANCE` を外してサービスを再起動します。表示名と各画像も対応する環境変数で個別に管理します。[公式の外観設定](https://pocket-id.org/docs/configuration/appearance)
+- `branding/auth.svg` を変更したら `branding/render.sh` を実行し、生成した `branding/img/` の3ファイルも一緒にコミットします。生成には `rsvg-convert`（Ubuntu の `librsvg2-bin`、検証版 2.58.0）を使います。配備先には SVG と生成済みの画像を置くだけです。メール用は角丸の PNG を使います。
+- Pocket ID v3.5.0 の Web アプリマニフェストと Apple 用アイコンは画像のパスが固定されています。[auth.caddy](auth.caddy) でその3パスだけを配信します。更新後は `/app.webmanifest` と画像の参照先を確認してください。ブラウザーに以前のアイコンが残ることがあります。
 
 ## 再現する手順
 

@@ -9,6 +9,13 @@ auth.moukaeritai.work {
 	# Registration of credentials for an existing account still uses /signup/add-passkey.
 	@unavailable path /api/signup* /signup/setup* /setup* /api/admin/mcp* /healthz /livez
 	respond @unavailable 404
+	# Pocket ID's web manifest and Apple touch icon use fixed paths.
+	@brandIcons path /img/static-logo-512.png /img/static-logo-rounded-512.png /img/static-logo.svg
+	handle @brandIcons {
+		root * /usr/local/lib/pocket-id/current/branding
+		header Cache-Control "public, max-age=900"
+		file_server
+	}
 	reverse_proxy unix//run/pocket-id.sock {
 		header_up -Forwarded
 		header_up -Proxy-Authorization
