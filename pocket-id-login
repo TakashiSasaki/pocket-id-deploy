@@ -7,6 +7,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+ISSUER = "https://auth.moukaeritai.work"
+
+
+def extract_code(output):
+    tokens = re.findall(re.escape(ISSUER.encode("ascii")) + rb"/lc/([A-Za-z0-9]{12})\s*$", output)
+    if len(tokens) != 1:
+        raise SystemExit("Pocket ID did not return a code for the configured issuer.")
+    return tokens[0].decode("ascii")
+
 
 def read_owner(path):
     # The installation supplies this file separately from the public source.
@@ -47,12 +56,12 @@ def main():
         "--property=UMask=0077", "--property=LimitCORE=0", "--property=RuntimeMaxSec=45",
         base + "pocket-id", "one-time-access-token", owner,
     ]
-    res = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=55)
-    tokens = re.findall(rb"https://auth\.moukaeritai\.work/lc/([A-Za-z0-9]{12})\s*$", res.stdout)
-    if res.returncode or len(tokens) != 1:
+    res = subprocess.run(command, capture_output=True, check=False, timeout=55)
+    if res.returncode:
         raise SystemExit("Pocket ID could not issue the expected code. Check service health.")
-    print("https://auth.moukaeritai.work/login/alternative/code")
-    print("One-time code (private, valid for 1 hour):", tokens[0].decode("ascii"))
+    code = extract_code(res.stdout)
+    print(ISSUER + "/login/alternative/code")
+    print("One-time code (private, valid for 1 hour):", code)
     print("After sign-in, add your passkey immediately (within 10 minutes).")
 
 

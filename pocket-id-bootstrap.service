@@ -1,0 +1,52 @@
+[Unit]
+Description=Initialize a new Pocket ID owner on a private socket (run once)
+Before=pocket-id.socket pocket-id.service
+AssertPathExists=!/run/pocket-id.sock
+AssertPathExists=!/var/lib/pocket-id/data/pocket-id.db
+
+[Service]
+Type=oneshot
+User=pocket-id
+Group=pocket-id
+WorkingDirectory=/var/lib/pocket-id
+StateDirectory=pocket-id
+StateDirectoryMode=0700
+CacheDirectory=pocket-id
+CacheDirectoryMode=0700
+UMask=0077
+EnvironmentFile=/usr/local/lib/pocket-id/current/pocket-id.env
+LoadCredentialEncrypted=pocket-id-key:/etc/credstore.encrypted/pocket-id-key
+Environment=ENCRYPTION_KEY_FILE=%d/pocket-id-key
+LoadCredential=owner:/etc/pocket-id/owner
+LoadCredential=bootstrap-email:/etc/pocket-id/bootstrap-email
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/pocket-id/current/initialize.py --bootstrap
+ExecStartPost=/usr/bin/python3 -IB /usr/local/lib/pocket-id/current/check-state.py
+TimeoutStartSec=180s
+TimeoutStopSec=45s
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectHome=true
+PrivateDevices=true
+ProtectSystem=strict
+PrivateTmp=true
+PrivateNetwork=true
+# Embedded Francis uses UDP on 127.0.0.1 inside the private namespace.
+RestrictAddressFamilies=AF_UNIX AF_INET
+ProtectControlGroups=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+LimitCORE=0
+TasksMax=160
+MemoryMax=768M
+CPUQuota=150%

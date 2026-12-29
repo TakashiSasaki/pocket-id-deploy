@@ -13,7 +13,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-read_owner = runpy.run_path(str(ROOT / "pocket-id-login"))["read_owner"]
+LOGIN = runpy.run_path(str(ROOT / "pocket-id-login"))
+read_owner = LOGIN["read_owner"]
 
 
 class DeploymentTests(unittest.TestCase):
@@ -27,7 +28,7 @@ class DeploymentTests(unittest.TestCase):
             return subprocess.run(
                 [sys.executable, "-IB", str(ROOT / "check-state.py")],
                 env={"DB_CONNECTION_STRING": str(self.work)},
-                capture_output=True,
+                check=False, capture_output=True,
                 timeout=10,
             )
 
@@ -70,20 +71,28 @@ class DeploymentTests(unittest.TestCase):
                 with self.subTest(value=value), self.assertRaises(SystemExit):
                     read_owner(path)
         path.write_text("sample\n")
-        with patch("os.fstat", return_value=SimpleNamespace(st_uid=1000, st_mode=path.stat().st_mode)):
-            with self.assertRaises(SystemExit):
-                read_owner(path)
+        with (patch("os.fstat", return_value=SimpleNamespace(st_uid=1000, st_mode=path.stat().st_mode)),
+              self.assertRaises(SystemExit)):
+            read_owner(path)
 
     def test_login_requires_operator_terminal(self):
         result = subprocess.run(
             [sys.executable, "-IB", str(ROOT / "pocket-id-login")],
             stdin=subprocess.DEVNULL,
-            capture_output=True,
+            check=False, capture_output=True,
             timeout=10,
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b"interactively", result.stderr)
         self.assertEqual(result.stdout, b"")
+
+    def test_login_issuer_is_literal(self):
+        issuer = LOGIN["ISSUER"]
+        extract = LOGIN["extract_code"]
+        self.assertEqual(extract((issuer + "/lc/000000000000\n").encode()), "000000000000")
+        for other in (issuer.replace(".", "x"), issuer + ".example.org", "https://other.invalid"):
+            with self.assertRaises(SystemExit):
+                extract((other + "/lc/000000000000").encode())
 
     def test_private_relay_and_issuer(self):
         env = dict(
@@ -97,6 +106,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(env["WEBAUTHN_USER_VERIFICATION"], "required")
         host = runpy.run_path(str(ROOT / "initialize.py"))["HOST"]
         self.assertEqual(env["APP_URL"], "https://" + host)
+        self.assertEqual(LOGIN["ISSUER"], env["APP_URL"])
         self.assertTrue((ROOT / "auth.caddy").read_text().startswith(host + " {"))
         self.assertEqual(json.loads(env["CIMD_URL_ALLOWLIST"].strip("'")), [
             "https://chatgpt.com/oauth/client.json", "https://chatgpt.com/oauth/*/client.json"

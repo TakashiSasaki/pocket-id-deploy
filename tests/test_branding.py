@@ -19,8 +19,8 @@ ICONS = {"static-logo-512.png", "static-logo-rounded-512.png", "static-logo.svg"
 
 class BrandingTests(unittest.TestCase):
     def test_display_and_origin(self):
-        self.assertEqual(ENV["APP_URL"], "https://auth.moukaeritai.work")
-        self.assertEqual(ENV["APP_NAME"], "moukaeritai.work Auth")
+        self.assertRegex(ENV["APP_URL"], r"^https://[a-z0-9.-]+\.[a-z]+$")
+        self.assertTrue(ENV["APP_NAME"].strip())
         self.assertRegex(json.loads(ENV["APPEARANCE"])["primary"], r"^#[0-9a-fA-F]{6}$")
         for key in ("LOGO_LIGHT_PATH", "LOGO_DARK_PATH", "FAVICON_PATH"):
             self.assertEqual(Path(ENV[key]), CURRENT / "branding/auth.svg")

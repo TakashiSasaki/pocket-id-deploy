@@ -4,6 +4,14 @@
 
 **実在するドメインの例です。** 手元で再現するときは `auth.moukaeritai.work` を自分の管理するホスト名に置き換え、パスキーの登録前に公開 URL を決めてください。管理者と利用者は運用者が登録します。公開サイトからの新規登録は無効です。
 
+## ここから始める
+
+| 目的 | 最初に開く手順 |
+| --- | --- |
+| 自分のドメインで Pocket ID と SearXNG を動かす | [ブランチの取得・ホスト名の一括設定・IP 制限と OAuth の構築](https://github.com/TakashiSasaki/searxng/blob/codex/local-enhancements/integrations/mcp/oauth/SETUP.md) |
+| Pocket ID のみ新規に導入する | [空の DB から最初のパスキーまで](INSTALL.md) |
+| まず公開せずに検証する | [使い捨ての DB、仮想パスキー、CIMD、2経路の結合試験](https://github.com/TakashiSasaki/searxng/blob/codex/local-enhancements/integrations/mcp/oauth/tests/README.md) |
+
 ## 公開している情報
 
 | 確認先 | 用途 |
@@ -24,7 +32,7 @@
 - [pocket-id-cimd.socket](pocket-id-cimd.socket) のネットワーク名前空間に Pocket ID が参加します。[cimd.hosts](cimd.hosts) はこのサービス内だけに適用します。[pocket-id-cimd.service](pocket-id-cimd.service) が `127.0.0.2:443` への接続を `chatgpt.com:443` に中継します。TLS は Pocket ID が検証します。ホスト全体の `/etc/hosts` は変更しません。
 - `CIMD_URL_ALLOWLIST` で ChatGPT の共有文書とコールバック別の文書を許可しています。新しいクライアントを許可する場合は、リダイレクト先、ドメイン、専用の名前解決、中継先、CIMD に許可した各 API の権限を確認します。
 
-配備設定と初期化処理、ブランド画像は稼働版の元コミット `be674441af25d083933a5bc059b406bb526c4a14` と照合しました。公開用の [pocket-id-login](pocket-id-login) では、管理者名を固定する箇所だけを Git 管理外のファイルからの読み込みと検査に変更しています。ホストの稼働版にはこの変更を適用していません。
+稼働例の基準は `be674441af25d083933a5bc059b406bb526c4a14` です。公開版では [pocket-id-login](pocket-id-login) が管理者名を別ファイルから読みます。新規導入向けに [公式版の取得](fetch-binary.sh)、[鍵の準備](prepare-credentials.sh)、[初回専用ユニット](pocket-id-bootstrap.service)、[一時プロセスの管理](initialize.py) とテストを追加しています。稼働ホストへの更新は含みません。
 
 ## 表示名とアイコン
 
@@ -37,15 +45,9 @@
 - `branding/auth.svg` を変更したら `branding/render.sh` を実行し、生成した `branding/img/` の3ファイルも一緒にコミットします。生成には `rsvg-convert`（Ubuntu の `librsvg2-bin`、検証版 2.58.0）を使います。配備先には SVG と生成済みの画像を置くだけです。メール用は角丸の PNG を使います。
 - Pocket ID v3.5.0 の Web アプリマニフェストと Apple 用アイコンは画像のパスが固定されています。[auth.caddy](auth.caddy) でその3パスだけを配信します。更新後は `/app.webmanifest` と画像の参照先を確認してください。ブラウザーに以前のアイコンが残ることがあります。
 
-## 再現する手順
+## 初回起動と通常起動
 
-1. ホスト名、証明書と DNS を用意します。`pocket-id.env` の `APP_URL`、`auth.caddy`、`initialize.py` の `HOST`、`pocket-id-login` の URL と正規表現、MCP 側の issuer を同じ認可サーバーに合わせます。検証済みの公式バイナリとこの設定一式を root 所有の `/usr/local/lib/pocket-id/releases/<commit>/` に置き、`/usr/local/lib/pocket-id/current` から参照します。
-2. 専用ユーザーとグループ `pocket-id`、その所有する状態ディレクトリとキャッシュディレクトリを用意します。権限は `0700` とします。[Pocket ID の環境変数](https://pocket-id.org/docs/configuration/environment-variables) に従って新規の暗号化鍵を生成し、`systemd-creds` で名前 `pocket-id-key` の暗号化済み資格情報として `/etc/credstore.encrypted/pocket-id-key` に保管します。復旧用の鍵と DB は暗号化して別途保管し、復元できることを確認します。既存の DB に新しい鍵を上書きしないでください。
-3. 初回だけ、公開用ソケットを起動する前に、同じユーザー・設定・鍵で Pocket ID を非公開で起動します。`SYSTEMD_SOCKET` を設定せず、`UNIX_SOCKET` に専用ディレクトリ内の絶対パス、`UNIX_SOCKET_MODE` に `0600` を指定します。親ディレクトリは `pocket-id` 所有の `0700` とします。同じユーザーで `python3 -IB initialize.py <socket> <username> <email>` を実行します。[initialize.py](initialize.py) は管理者を作成し、初期セットアップの閉鎖と初回セッションの失効を確認します。完了後は一時プロセスを停止します。
-4. 公開版の補助コマンドを使う場合は、初期管理者のユーザー名を 1 行だけ `/etc/pocket-id/owner` に置きます。親ディレクトリは root 所有で `0700`、ファイルは root 所有で `0600` とします。このファイルは Git 管理外です。
-5. 2 組の `.socket` と `.service` を `/etc/systemd/system/` に配置して `systemd-analyze verify` で検証します。`systemctl daemon-reload` の後、`pocket-id.socket` と `pocket-id.service` を有効化して起動します。CIMD 用のユニットは依存関係から起動します。[check-state.py](check-state.py) は管理者がいない DB での公開起動を拒否します。
-6. Caddyfile に `import /usr/local/lib/pocket-id/current/auth.caddy` を追加し、設定の検証後に再読み込みします。下記の確認を行ってから、管理者本人がサーバー上の専用端末で `sudo /usr/local/lib/pocket-id/current/pocket-id-login` を実行します。自分のホストのログイン画面で表示されたコードを一度だけ使い、すぐにパスキーを追加します。予備の認証器も登録します。
-7. [SearXNG の登録例](https://github.com/TakashiSasaki/searxng/blob/codex/local-enhancements/integrations/mcp/oauth/deploy/registration.json) に合わせて API と権限を設定します。MCP のゲートウェイでも許可する利用者を限定します。[ChatGPT での接続手順](https://github.com/TakashiSasaki/searxng/blob/codex/local-enhancements/integrations/mcp/oauth/ChatGPT.md) を参照してください。
+[導入ガイド](INSTALL.md) の順に進めます。初回だけ管理者を非公開の一時ソケットから作り、セットアップの閉鎖とログアウトを確認します。通常起動では [check-state.py](check-state.py) が管理者のいない DB を拒否します。ホスト名、`APP_URL`、リソース識別子はパスキー登録と API 登録の前に決定してください。
 
 ## 確認と運用
 
@@ -54,8 +56,9 @@
 python3 -IB -m unittest discover -s tests -v
 
 # 配備後のサーバーで実行。ローカルのみで受け付けるヘルスチェックは 204。
-curl --unix-socket /run/pocket-id.sock -sS -o /dev/null -w '%{http_code}\n' http://auth.moukaeritai.work/healthz
-curl -fsS https://auth.moukaeritai.work/.well-known/oauth-authorization-server
+issuer=$(sed -n 's/^APP_URL=//p' pocket-id.env)
+sudo curl --unix-socket /run/pocket-id.sock -sS -o /dev/null -w '%{http_code}\n' "http://${issuer#https://}/healthz"
+curl -fsS "$issuer/.well-known/oauth-authorization-server"
 ```
 
 - 外部から `/api/signup/setup`、`/api/admin/mcp`、`/healthz` が 404 になることと、別のブラウザーセッションからパスキーでログインできることを確認します。
